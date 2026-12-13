@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>TeleClone</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#09090b;--sf:#121215;--sf2:#1c1c21;--bd:#27272a;--tx:#fafafa;--mt:#a1a1aa;--yl:#facc15;--yl-d:#eab308;--on:#22c55e;--er:#ef4444;--sat:max(env(safe-area-inset-top,28px),28px);--sab:max(env(safe-area-inset-bottom,12px),12px)}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);overflow:hidden}
+button,input,textarea{font:inherit;color:inherit;outline:none;border:none;background:none}
+button{cursor:pointer}
+.btn{background:var(--yl);color:#09090b;font-weight:700;padding:11px 16px;border-radius:12px;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:scale(.97);background:var(--yl-d)}
+.btn-s{background:var(--sf2);color:var(--tx);border:1px solid var(--bd);font-weight:600;padding:9px 13px;border-radius:10px}
+.btn-d{background:rgba(239,68,68,.15);color:var(--er);border:1px solid rgba(239,68,68,.3);font-weight:600;padding:9px 13px;border-radius:10px}
+.inp{width:100%;background:var(--sf2);border:1px solid var(--bd);padding:12px 14px;border-radius:12px;color:var(--tx)}
+.inp:focus{border-color:var(--yl)}
+.hidden{display:none!important}
+#pin-lock{position:fixed;inset:0;background:var(--bg);z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--sat) + 16px) 20px var(--sab)}
+.pin-dots{display:flex;gap:14px;margin:20px 0 12px}
+.pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--yl);transition:.15s}
+.pin-dot.filled{background:var(--yl);box-shadow:0 0 10px rgba(250,204,21,.5)}
+.pin-pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px;margin-top:14px}
+.pin-key{width:72px;height:72px;border-radius:50%;background:var(--sf);border:1px solid var(--bd);font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:.1s}
+.pin-key:active{background:var(--yl);color:#09090b;transform:scale(.94)}
+#auth-view{height:100%;display:flex;align-items:center;justify-content:center;padding:calc(var(--sat) + 16px) 16px var(--sab)}
+.auth-card{width:100%;max-width:380px;background:var(--sf);border:1px solid var(--bd);border-radius:22px;padding:26px 22px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.logo-box{width:60px;height:60px;border-radius:18px;background:var(--yl);color:#09090b;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:28px;font-weight:900}
+.auth-title{text-align:center;font-size:22px;font-weight:800;color:var(--yl);margin-bottom:18px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);padding:4px;border-radius:12px;margin-bottom:16px;border:1px solid var(--bd)}
+.tab{padding:9px;border-radius:9px;font-weight:600;color:var(--mt);font-size:14px}
+.tab.active{background:var(--yl);color:#09090b}
+.field{margin-bottom:12px}
+.err{color:var(--er);font-size:13px;min-height:18px;margin-bottom:10px;text-align:center}
+#app-view{height:100%;display:flex;width:100%}
+.sidebar{width:340px;max-width:100%;background:var(--sf);border-right:1px solid var(--bd);display:flex;flex-direction:column;height:100%;position:relative}
+.top-bar{padding:calc(var(--sat) + 8px) 14px 12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.me-box{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;flex:1}
+.av{width:42px;height:42px;border-radius:50%;background:var(--yl);color:#09090b;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;font-size:16px}
+.av img{width:100%;height:100%;object-fit:cover}
+.me-info{min-width:0}
+.me-name{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-row{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mt)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mt);flex-shrink:0}
+.dot.on{background:var(--on);box-shadow:0 0 8px var(--on)}
+.dot.warn{background:var(--yl)}
+.dot.off{background:var(--er)}
+.icon-btn{width:35px;height:35px;border-radius:10px;background:var(--sf2);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.icon-btn:active{border-color:var(--yl)}
+.search-box{padding:10px 14px;border-bottom:1px solid var(--bd);display:flex;flex-direction:column;gap:8px}
+.add-row{display:flex;gap:8px}
+.p2p-direct-btn{width:100%;background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.35);color:var(--yl);padding:9px 12px;border-radius:11px;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.chat-list{flex:1;overflow-y:auto;padding:8px;padding-bottom:calc(var(--sab) + 74px)}
+.chat-item{display:flex;align-items:center;gap:11px;padding:10px;border-radius:14px;cursor:pointer;margin-bottom:4px;transition:.12s}
+.chat-item:hover,.chat-item.active{background:var(--sf2)}
+.chat-item.active{border:1px solid rgba(250,204,21,.3)}
+.ci-body{flex:1;min-width:0}
+.ci-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.ci-name{font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-time{font-size:11px;color:var(--mt)}
+.ci-last{font-size:13px;color:var(--mt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fab-btn{position:absolute;right:18px;bottom:calc(var(--sab) + 18px);width:56px;height:56px;border-radius:50%;background:var(--yl);color:#09090b;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(250,204,21,.4);z-index:15;transition:.15s}
+.fab-btn:active{transform:scale(.92);background:var(--yl-d)}
+.member-chip{display:inline-flex;align-items:center;gap:6px;background:var(--sf2);border:1px solid var(--bd);padding:5px 10px;border-radius:20px;font-size:12.5px;margin:3px}
+.chat-area{flex:1;display:flex;flex-direction:column;background:var(--bg);height:100%;position:relative}
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mt);padding:24px;text-align:center;gap:10px}
+.chat-hdr{padding:calc(var(--sat) + 8px) 14px 10px;background:var(--sf);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ch-left{display:flex;align-items:center;gap:10px;min-width:0;flex:1;cursor:pointer}
+.back-btn{display:none;font-size:20px;padding:4px 8px}
+.ch-actions{display:flex;align-items:center;gap:6px}
+.edit-banner{background:var(--sf2);border-bottom:1px solid var(--yl);padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.eb-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:78%;padding:9px 13px;border-radius:16px;font-size:14.5px;line-height:1.4;word-break:break-word;position:relative;cursor:pointer;user-select:none}
+.msg.me{align-self:flex-end;background:var(--yl);color:#09090b;border-bottom-right-radius:4px}
+.msg.them{align-self:flex-start;background:var(--sf2);color:var(--tx);border:1px solid var(--bd);border-bottom-left-radius:4px}
+.msg-sender{font-size:11.5px;font-weight:800;color:var(--yl);margin-bottom:2px}
+.reply-quote{padding:5px 8px;border-radius:8px;margin-bottom:5px;font-size:12px;line-height:1.3;border-left:3px solid currentColor;background:rgba(0,0,0,.14);cursor:pointer}
+.msg.them .reply-quote{background:rgba(250,204,21,.08);border-left-color:var(--yl)}
+.rq-author{font-weight:700;font-size:11px;margin-bottom:1px}
+.rq-txt{opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.msg-hl{box-shadow:0 0 0 2px var(--yl);transition:.2s}
+.msg img.chat-img{max-width:100%;max-height:260px;border-radius:10px;display:block;margin-bottom:4px}
+.msg audio{max-width:220px;height:36px;margin-bottom:2px}
+.react-row{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.react-pill{padding:2px 7px;border-radius:10px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:3px;border:1px solid rgba(0,0,0,.2);background:rgba(0,0,0,.12)}
+.msg.them .react-pill{background:var(--bg);border-color:var(--bd);color:var(--tx)}
+.react-pill.mine{border-color:var(--yl);box-shadow:0 0 0 1px var(--yl)}
+.msg.me .react-pill.mine{background:#09090b;color:var(--yl)}
+.react-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:4px}
+.react-btn{font-size:24px;padding:10px;border-radius:14px;background:var(--sf2);border:1px solid var(--bd);transition:.12s}
+.react-btn:active{transform:scale(1.15);border-color:var(--yl)}
+.msg-meta{display:flex;align-items:center;justify-content:flex-end;gap:5px;font-size:10.5px;opacity:.75;margin-top:3px}
+.blocked-bar{padding:14px 14px calc(var(--sab) + 10px);background:var(--sf);border-top:1px solid var(--bd);text-align:center;color:var(--er);font-size:13px;font-weight:600}
+.channel-ro{padding:14px 14px calc(var(--sab) + 10px);background:var(--sf);border-top:1px solid var(--bd);text-align:center;color:var(--mt);font-size:13px;font-weight:600}
+.composer{padding:10px 12px calc(var(--sab) + 8px);background:var(--sf);border-top:1px solid var(--bd);display:flex;align-items:center;gap:8px}
+.composer input[type=text]{flex:1;background:var(--sf2);border:1px solid var(--bd);border-radius:20px;padding:10px 15px;font-size:14.5px}
+.composer input[type=text]:focus{border-color:var(--yl)}
+.rec-active{background:var(--er)!important;color:#fff!important;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:calc(var(--sat) + 12px) 16px var(--sab);z-index:50}
+.modal-box{width:100%;max-width:400px;background:var(--sf);border:1px solid var(--bd);border-radius:20px;padding:20px;max-height:88vh;overflow-y:auto}
+.modal-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.modal-title{font-weight:800;font-size:17px;color:var(--yl)}
+.sec-card{background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+.qr-wrap{background:#fff;padding:12px;border-radius:14px;width:fit-content;margin:10px auto}
+.code-area{width:100%;height:76px;background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px;font-size:11px;font-family:monospace;resize:none;margin:6px 0}
+.ctx-menu{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(var(--sab) + 12px);z-index:70}
+.ctx-sheet{width:100%;max-width:380px;background:var(--sf);border:1px solid var(--bd);border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.ctx-item{padding:13px;border-radius:12px;background:var(--sf2);font-weight:700;text-align:center;font-size:15px}
+.ctx-item.danger{color:var(--er)}
+#call-overlay{position:fixed;inset:0;background:#000;z-index:90;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--sat) + 16px) 16px calc(var(--sab) + 20px)}
+#remote-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+#local-vid{position:absolute;top:calc(var(--sat) + 16px);right:16px;width:100px;height:140px;border-radius:14px;object-fit:cover;border:2px solid var(--yl);z-index:2;background:#18181b}
+.call-top,.call-btns{position:relative;z-index:3;text-align:center}
+.call-btns{display:flex;justify-content:center;gap:18px}
+.c-btn{width:58px;height:58px;border-radius:50%;font-size:22px;display:flex;align-items:center;justify-content:center}
+@media(max-width:720px){
+  .sidebar{width:100%}
+  .chat-area{position:fixed;inset:0;z-index:20;transform:translateX(100%);transition:.2s}
+  .chat-area.open{transform:translateX(0)}
+  .back-btn{display:inline-flex}
+}
+</style>
+</head>
+<body>
+
+<div id="pin-lock" class="hidden">
+  <div class="logo-box">🔐</div>
+  <div style="font-weight:800;font-size:19px;color:var(--yl)">Введите PIN-код TeleClone</div>
+  <div style="font-size:13px;color:var(--mt);margin-top:4px" id="pin-sub">Защита доступа к переписке</div>
+  <div class="pin-dots">
+    <div class="pin-dot" id="pd-0"></div>
+    <div class="pin-dot" id="pd-1"></div>
+    <div class="pin-dot" id="pd-2"></div>
+    <div class="pin-dot" id="pd-3"></div>
+  </div>
+  <div class="err" id="pin-err"></div>
+  <div class="pin-pad">
+    <button class="pin-key" onclick="pressPinDigit('1')">1</button>
+    <button class="pin-key" onclick="pressPinDigit('2')">2</button>
+    <button class="pin-key" onclick="pressPinDigit('3')">3</button>
+    <button class="pin-key" onclick="pressPinDigit('4')">4</button>
+    <button class="pin-key" onclick="pressPinDigit('5')">5</button>
+    <button class="pin-key" onclick="pressPinDigit('6')">6</button>
+    <button class="pin-key" onclick="pressPinDigit('7')">7</button>
+    <button class="pin-key" onclick="pressPinDigit('8')">8</button>
+    <button class="pin-key" onclick="pressPinDigit('9')">9</button>
+    <button class="pin-key" style="font-size:13px;color:var(--er)" onclick="logoutFromPin()">Выйти</button>
+    <button class="pin-key" onclick="pressPinDigit('0')">0</button>
+    <button class="pin-key" style="font-size:19px" onclick="backspacePin()">⌫</button>
+  </div>
+</div>
+
+<div id="auth-view">
+  <div class="auth-card">
+    <div class="logo-box">✈</div>
+    <h1 class="auth-title">Добро пожаловать в TeleClone</h1>
+    <div class="tabs">
+      <button class="tab active" id="tab-login" onclick="setAuthMode('login')">Вход</button>
+      <button class="tab" id="tab-reg" onclick="setAuthMode('reg')">Регистрация</button>
+    </div>
+    <div class="field hidden" id="name-wrap">
+      <input class="inp" id="auth-name" placeholder="Ваше имя (например, Алекс)">
+    </div>
+    <div class="field">
+      <input class="inp" id="auth-user" placeholder="Логин на латинице (@username)" autocapitalize="none">
+    </div>
+    <div class="field">
+      <input class="inp" id="auth-pass" type="password" placeholder="Пароль (от 4 символов)">
+    </div>
+    <div class="err" id="auth-err"></div>
+    <button class="btn" style="width:100%" id="auth-submit" onclick="handleAuth()">Войти</button>
+  </div>
+</div>
+
+<div id="app-view" class="hidden">
+  <div class="sidebar">
+    <div class="top-bar">
+      <div class="me-box" onclick="openProfile()">
+        <div class="av" id="me-av"></div>
+        <div class="me-info">
+          <div class="me-name" id="me-name"></div>
+          <div class="status-row"><span class="dot" id="gw-dot"></span><span id="gw-text">Подключение...</span></div>
+        </div>
+      </div>
+      <button class="icon-btn hidden" id="quick-lock-btn" title="Заблокировать PIN-кодом" onclick="lockAppNow()">🔐</button>
+      <button class="icon-btn" title="Переподключить шлюз" onclick="connectGateway(true)">↻</button>
+      <button class="icon-btn" title="Мой QR" onclick="openProfile()">QR</button>
+    </div>
+    <div class="search-box">
+      <div class="add-row">
+        <input class="inp" style="padding:9px 12px" id="add-user-inp" placeholder="Найти @username..." autocapitalize="none">
+        <button class="btn" style="padding:9px 14px" onclick="addContactByInput()">+</button>
+      </div>
+      <button class="p2p-direct-btn" onclick="openDirectModal()">⚡ Прямое подключение без серверов</button>
+    </div>
+    <div class="chat-list" id="chat-list"></div>
+    <button class="fab-btn" title="Создать группу или канал" onclick="openCreateRoomModal()">✎</button>
+  </div>
+
+  <div class="chat-area" id="chat-area">
+    <div class="empty-state" id="empty-chat">
+      <div style="font-size:44px">✈</div>
+      <div style="font-weight:700;color:var(--tx)">Выберите чат или создайте группу/канал</div>
+      <div style="font-size:13px">Все сообщения шифруются ключами E2EE</div>
+    </div>
+    <div id="active-chat" class="hidden" style="display:flex;flex-direction:column;height:100%">
+      <div class="chat-hdr">
+        <div class="ch-left" onclick="onChatHeaderClick()">
+          <button class="back-btn" onclick="event.stopPropagation();closeChatMobile()">←</button>
+          <div class="av" id="peer-av"></div>
+          <div style="min-width:0">
+            <div class="me-name" id="peer-name"></div>
+            <div class="status-row"><span class="dot" id="peer-dot"></span><span id="peer-status">Оффлайн</span></div>
+          </div>
+        </div>
+        <div class="ch-actions">
+          <button class="icon-btn hidden" id="room-info-btn" title="Участники и ссылка" onclick="openRoomInfoModal()">ℹ️</button>
+          <button class="icon-btn" id="reconn-btn" title="Переподключить" onclick="reconnectPeer()">🔄</button>
+          <button class="icon-btn" id="call-btn" title="Звонок" onclick="startCall(false)">📞</button>
+          <button class="icon-btn" id="vcall-btn" title="Видеозвонок" onclick="startCall(true)">📹</button>
+          <button class="icon-btn" title="Заблокировать" id="block-btn" onclick="toggleBlockPeer()">🚫</button>
+          <button class="icon-btn" title="Удалить чат" onclick="deleteCurrentChat()">🗑️</button>
+        </div>
+      </div>
+
+      <div class="edit-banner hidden" id="reply-banner">
+        <span class="eb-text">↩️ Ответ для <b id="reply-author"></b>: <span id="reply-preview"></span></span>
+        <button style="color:var(--er);font-weight:700;flex-shrink:0" onclick="cancelReply()">✕</button>
+      </div>
+
+      <div class="edit-banner hidden" id="edit-banner">
+        <span class="eb-text">✏️ Редактирование: <b id="edit-preview"></b></span>
+        <button style="color:var(--er);font-weight:700;flex-shrink:0" onclick="cancelEdit()">✕</button>
+      </div>
+
+      <div class="msgs" id="msgs"></div>
+
+      <div class="blocked-bar hidden" id="blocked-bar">
+        Пользователь заблокирован. <button style="color:var(--yl);text-decoration:underline" onclick="toggleBlockPeer()">Разблокировать</button>
+      </div>
+
+      <div class="channel-ro hidden" id="channel-ro">
+        📢 Только создатель канала может публиковать посты
+      </div>
+
+      <div class="composer" id="composer">
+        <input type="file" id="file-inp" class="hidden" onchange="handleFileSelect(event)">
+        <button class="icon-btn" title="Файл / Фото" onclick="document.getElementById('file-inp').click()">📎</button>
+        <input type="text" id="msg-inp" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')sendText()">
+        <button class="icon-btn" id="mic-btn" title="Голосовое" onclick="toggleRecord()">🎤</button>
+        <button class="btn" style="padding:10px 14px;border-radius:18px" onclick="sendText()">➤</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="create-room-modal" onclick="if(event.target===this)closeModal('create-room-modal')">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title" id="cr-modal-title">Создать группу или канал</div>
+      <button onclick="closeModal('create-room-modal')">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="rtab-group" onclick="setRoomType('group')">👥 Группа</button>
+      <button class="tab" id="rtab-channel" onclick="setRoomType('channel')">📢 Канал</button>
+    </div>
+    <div class="field">
+      <input class="inp" id="room-title-inp" placeholder="Название группы...">
+    </div>
+    <div class="sec-card">
+      <div style="font-size:12px;color:var(--mt);margin-bottom:6px">Добавить участников (по @username или из контактов):</div>
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input class="inp" style="padding:8px 11px;font-size:13px" id="room-member-inp" placeholder="@username..." autocapitalize="none" onkeydown="if(event.key==='Enter')addRoomDraftMember()">
+        <button class="btn" style="padding:8px 13px" onclick="addRoomDraftMember()">+</button>
+      </div>
+      <div id="room-quick-contacts" style="margin-bottom:6px"></div>
+      <div id="room-draft-members"></div>
+    </div>
+    <button class="btn" style="width:100%" onclick="createRoom()">Создать</button>
+  </div>
+</div>
+
+<div class="modal hidden" id="room-info-modal" onclick="if(event.target===this)closeModal('room-info-modal')">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title" id="ri-title">Управление</div>
+      <button onclick="closeModal('room-info-modal')">✕</button>
+    </div>
+    <div class="sec-card">
+      <div style="font-size:12px;color:var(--mt);margin-bottom:6px">Ссылка-приглашение для вступления:</div>
+      <button class="btn-s" style="width:100%" onclick="copyRoomInvite()">🔗 Скопировать ссылку-приглашение</button>
+    </div>
+    <div class="sec-card" id="ri-add-box">
+      <div style="font-size:12px;color:var(--mt);margin-bottom:6px">Добавить участника по @username:</div>
+      <div style="display:flex;gap:6px">
+        <input class="inp" style="padding:8px 11px;font-size:13px" id="ri-add-inp" placeholder="@username..." autocapitalize="none">
+        <button class="btn" style="padding:8px 13px" onclick="inviteMemberToActiveRoom()">+</button>
+      </div>
+    </div>
+    <div class="sec-card">
+      <div style="font-size:12px;color:var(--mt);margin-bottom:6px">Участники:</div>
+      <div id="ri-members-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="profile-modal" onclick="if(event.target===this)closeModal('profile-modal')">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title">Мой профиль и защита</div>
+      <button onclick="closeModal('profile-modal')">✕</button>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px">
+      <div class="av" id="prof-av" style="width:74px;height:74px;font-size:26px"></div>
+      <div style="display:flex;gap:8px">
+        <input type="file" id="av-inp" accept="image/*" class="hidden" onchange="uploadAvatar(event)">
+        <button class="btn-s" onclick="document.getElementById('av-inp').click()">📷 Загрузить фото</button>
+        <button class="btn-d" onclick="removeAvatar()">Удалить</button>
+      </div>
+      <div style="font-weight:800;font-size:17px" id="prof-name"></div>
+      <div style="color:var(--yl);font-size:14px;cursor:pointer" id="prof-user" onclick="copyText(currentUser.username)"></div>
+    </div>
+
+    <div class="qr-wrap" id="qr-box"></div>
+
+    <div class="sec-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-weight:700;font-size:13px">🔐 Код-пароль на вход (PIN)</span>
+        <span style="font-size:12px;color:var(--yl)" id="pin-status-lbl">Выкл</span>
+      </div>
+      <div style="display:flex;gap:6px">
+        <input class="inp" style="padding:9px 11px;font-size:14px;letter-spacing:4px;text-align:center" id="new-pin-inp" type="password" inputmode="numeric" maxlength="4" placeholder="••••">
+        <button class="btn" style="padding:9px 12px;font-size:13px" onclick="saveUserPin()">Установить</button>
+        <button class="btn-d hidden" id="disable-pin-btn" style="padding:9px 11px;font-size:13px" onclick="disableUserPin()">Снять</button>
+      </div>
+    </div>
+
+    <div class="sec-card">
+      <div style="font-size:12px;color:var(--mt);margin-bottom:6px">Свой сигнальный шлюз (Render / Amvera):</div>
+      <div style="display:flex;gap:6px">
+        <input class="inp" style="padding:9px 11px;font-size:13px" id="custom-gw-inp" placeholder="teleclone-gw.onrender.com">
+        <button class="btn" style="padding:9px 12px;font-size:13px" onclick="saveCustomGateway()">Сохранить</button>
+      </div>
+    </div>
+
+    <button class="btn-d" style="width:100%" onclick="logout()">Выйти из аккаунта</button>
+  </div>
+</div>
+
+<div class="modal hidden" id="direct-modal" onclick="if(event.target===this)closeModal('direct-modal')">
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <div class="modal-title">⚡ Прямое соединение P2P</div>
+      <button onclick="closeModal('direct-modal')">✕</button>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="dtab-1" onclick="setDirectTab(1)">1. Создать код</button>
+      <button class="tab" id="dtab-2" onclick="setDirectTab(2)">2. Ввести код</button>
+    </div>
+    <div id="direct-step-1">
+      <button class="btn" style="width:100%;margin-bottom:8px" onclick="createDirectOffer()">Сгенерировать код-приглашение</button>
+      <textarea class="code-area" id="offer-out" readonly placeholder="Здесь появится ваш код..."></textarea>
+      <button class="btn-s" style="width:100%;margin-bottom:10px" onclick="copyText(document.getElementById('offer-out').value)">Копировать приглашение</button>
+      <div style="font-size:12px;color:var(--mt)">Вставьте ответный код от друга:</div>
+      <textarea class="code-area" id="answer-in" placeholder="Вставьте код-ответ сюда..."></textarea>
+      <button class="btn" style="width:100%" onclick="acceptDirectAnswer()">Завершить соединение</button>
+    </div>
+    <div id="direct-step-2" class="hidden">
+      <div style="font-size:12px;color:var(--mt)">Вставьте код-приглашение от друга:</div>
+      <textarea class="code-area" id="offer-in" placeholder="Вставьте код-приглашение..."></textarea>
+      <button class="btn" style="width:100%;margin-bottom:8px" onclick="createDirectAnswer()">Создать код-ответ</button>
+      <textarea class="code-area" id="answer-out" readonly placeholder="Отправьте этот ответ другу..."></textarea>
+      <button class="btn-s" style="width:100%" onclick="copyText(document.getElementById('answer-out').value)">Копировать ответ</button>
+    </div>
+  </div>
+</div>
+
+<div class="ctx-menu hidden" id="msg-ctx" onclick="if(event.target===this)closeMsgCtx()">
+  <div class="ctx-sheet">
+    <div class="react-bar">
+      <button class="react-btn" onclick="toggleReaction('👍')">👍</button>
+      <button class="react-btn" onclick="toggleReaction('❤️')">❤️</button>
+      <button class="react-btn" onclick="toggleReaction('🔥')">🔥</button>
+      <button class="react-btn" onclick="toggleReaction('😂')">😂</button>
+    </div>
+    <button class="ctx-item" onclick="startReplyMsg()">↩️ Ответить с цитатой</button>
+    <button class="ctx-item" id="ctx-edit-btn" onclick="startEditMsg()">✏️ Изменить сообщение</button>
+    <button class="ctx-item danger" onclick="deleteMsgForAll()">🗑️ Удалить у всех</button>
+    <button class="ctx-item" style="background:transparent;color:var(--mt)" onclick="closeMsgCtx()">Отмена</button>
+  </div>
+</div>
+
+<div id="call-overlay" class="hidden">
+  <video id="remote-vid" autoplay playsinline></video>
+  <video id="local-vid" autoplay muted playsinline></video>
+  <div class="call-top">
+    <div style="font-size:20px;font-weight:800" id="call-peer-name">Звонок...</div>
+    <div style="color:var(--yl);font-size:14px" id="call-state">Соединение</div>
+  </div>
+  <div class="call-btns">
+    <button class="c-btn" style="background:var(--on);color:#000" id="ans-call-btn" onclick="answerIncomingCall()">📞</button>
+    <button class="c-btn" style="background:var(--er);color:#fff" onclick="endCall()">✕</button>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
